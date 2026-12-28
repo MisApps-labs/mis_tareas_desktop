@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 ferlagod
+# Mis Tareas — https://github.com/MisApps-labs/mis_tareas_desktop
+
+# Tests en cada cambio e instaladores para los tres sistemas. jpackage no compila de forma
+# cruzada, así que cada instalador se genera en su propio sistema operativo.
+# En Linux se empaquetan .deb, .rpm y .AppImage.
+# Al publicar una etiqueta "v*" (p. ej. v1.0.0) los instaladores se adjuntan a una Release.
+
+name: Desktop
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :app:test --console=plain
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: app/build/reports/tests
+
+  package:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest      # Apple Silicon
+            task: packageDmg
+          - os: macos-15-intel    # Intel
+            task: packageDmg
+          - os: windows-latest
+            task: packageMsi packageExe
+          - os: ubuntu-latest
+            task: packageDeb packageRpm createDistributable
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm fakeroot
+      - run: ./gradlew ${{ matrix.task }} --console=plain
+        shell: bash
+      - name: Empaquetar AppImage (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(grep -oE 'val appVersion = "[^"]+"' app/build.gradle.kts | cut -d'"' -f2)
+          APPDIR="MisTareas.AppDir"
+          rm -rf "$APPDIR" app/build/compose/binaries/main/appimage
+          mkdir -p "$APPDIR/usr" app/build/compose/binaries/main/appimage
+
+          DIST_DIR="app/build/compose/binaries/main/app/Mis Tareas"
+          if [ ! -d "$DIST_DIR" ]; then
+            DIST_DIR="app/build/compose/binaries/main/app/mis-tareas"
+          fi
+          cp -r "$DIST_DIR"/* "$APPDIR/usr/"
+
+          BIN_NAME=$(ls "$APPDIR/usr/bin" | head -n1)
+          cat > "$APPDIR/AppRun" <<EOF
+          #!/bin/sh
+          HERE="\$(dirname "\$(readlink -f "\$0")")"
+          exec "\$HERE/usr/bin/$BIN_NAME" "\$@"
+          EOF
+          chmod +x "$APPDIR/AppRun"
+
+          cat > "$APPDIR/mis-tareas.desktop" <<EOF
+          [Desktop Entry]
+          Type=Application
+          Name=Mis Tareas
+          Comment=Listas y tareas sencillas con sincronización con Nextcloud
+          Exec=AppRun
+          Icon=mis-tareas
+          Categories=Office;Utility;
+          Terminal=false
+          EOF
+
+          cp app/icons/icon.png "$APPDIR/mis-tareas.png"
+          ln -sf mis-tareas.png "$APPDIR/.DirIcon"
+
+          curl -fsSL -o appimagetool-x86_64.AppImage \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x appimagetool-x86_64.AppImage
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run \
+            "$APPDIR" "app/build/compose/binaries/main/appimage/Mis-Tareas-${VERSION}-x86_64.AppImage"
+          rm -rf "$APPDIR" appimagetool-x86_64.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.os }}
+          path: |
+            app/build/compose/binaries/main/dmg/*.dmg
+            app/build/compose/binaries/main/msi/*.msi
+            app/build/compose/binaries/main/exe/*.exe
+            app/build/compose/binaries/main/deb/*.deb
+            app/build/compose/binaries/main/rpm/*.rpm
+            app/build/compose/binaries/main/appimage/*.AppImage
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Nombres distintos para los DMG de Apple Silicon e Intel
+        run: |
+          rename() {
+            found=0
+            while IFS= read -r -d '' f; do
+              mv "$f" "${f%.dmg}-$2.dmg"
+              found=1
+            done < <(find "$1" -name '*.dmg' -print0)
+            [ "$found" = 1 ] || { echo "No hay ningún .dmg en $1"; exit 1; }
+          }
+          rename dist/installers-macos-latest arm64
+          rename dist/installers-macos-15-intel x64
+          find dist -type f
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/**/*
+          draft: true

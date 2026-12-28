@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 ferlagod
+# Mis Tareas — https://github.com/MisApps-labs/mis_tareas_desktop
+
+# Gradle & Kotlin
+.gradle/
+.kotlin/
+build/
+app/build/
+app/bin/
+
+# IDEs & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Secrets & local config
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# Runtime data & databases
+*.db
+*.db-wal
+*.db-shm
+secure.dat
+secure.key
+instance.lock
+settings.properties
+reminders.properties
+
+# Logs & temporary files
+*.log
+*.tmp
+*.bak
+
+# Packaged binaries & build artifacts
+dist/
+*.AppDir/
+*.AppImage
+*.dmg
+*.msi
+*.exe
+*.deb
+*.rpm
+*.iconset/
