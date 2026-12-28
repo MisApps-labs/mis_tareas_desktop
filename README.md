@@ -18,6 +18,14 @@
 
 Es la versión de escritorio de [Mis Tareas para Android](https://github.com/MisApps-labs/mis_tareas). Comparten el mismo modelo de datos y los mismos motores de sincronización (CalDAV `VTODO` y WebDAV Markdown compatible con Obsidian Tasks), para que tus listas, subtareas, etiquetas, repeticiones y recordatorios estén siempre al día entre móvil y ordenador.
 
+## Capturas de pantalla
+
+| Vista «Hoy» con inspector de tarea | Lista de la compra por secciones |
+|:---:|:---:|
+| ![Vista Hoy con detalle de tarea](docs/screenshots/01-hoy-detalle.png) | ![Lista Compra agrupada por secciones](docs/screenshots/02-compra-secciones.png) |
+| **Modo oscuro (subtareas, etiquetas y repetición)** | **Ajustes y sincronización con Nextcloud** |
+| ![Modo oscuro con subtareas y etiquetas](docs/screenshots/03-modo-oscuro.png) | ![Ajustes de sincronización CalDAV y WebDAV](docs/screenshots/04-ajustes-nextcloud.png) |
+
 ## Características
 
 - **Local primero**: funciona sin conexión y sin cuenta. La sincronización es opcional.

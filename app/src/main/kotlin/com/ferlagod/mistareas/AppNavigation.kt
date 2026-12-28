@@ -166,7 +166,10 @@ private val WIDE_DESKTOP_MIN_WIDTH = 760.dp
 internal fun AppNavigationHost(
     viewModel: MainViewModel,
     currentLanguage: AppLanguage,
-    onLanguageSelected: (AppLanguage) -> Unit
+    onLanguageSelected: (AppLanguage) -> Unit,
+    initialListId: String? = null,
+    initialTaskId: String? = null,
+    initialShowSettings: Boolean = false
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -184,9 +187,13 @@ internal fun AppNavigationHost(
     val pendingAction by viewModel.pendingAction.collectAsStateWithLifecycle()
     val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
 
-    var selected by remember { mutableStateOf<SelectedDest>(SelectedDest.Smart(SmartView.TODAY)) }
+    var selected by remember {
+        mutableStateOf<SelectedDest>(
+            if (initialListId != null) SelectedDest.TaskList(initialListId) else SelectedDest.Smart(SmartView.TODAY)
+        )
+    }
     var searchQuery by remember { mutableStateOf("") }
-    var showSettings by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(initialShowSettings) }
     var compactShowingContent by remember { mutableStateOf(false) }
     var showNewList by remember { mutableStateOf(false) }
     var showNewTask by remember { mutableStateOf(false) }
@@ -194,7 +201,11 @@ internal fun AppNavigationHost(
     var listToDelete by remember { mutableStateOf<ListSummary?>(null) }
     var listToShare by remember { mutableStateOf<TaskListEntity?>(null) }
 
-    val detailStack = remember { mutableStateListOf<String>() }
+    val detailStack = remember {
+        mutableStateListOf<String>().apply {
+            if (initialTaskId != null) add(initialTaskId)
+        }
+    }
     val activeTaskId = detailStack.lastOrNull()
     val searchFocusRequester = remember { FocusRequester() }
 
